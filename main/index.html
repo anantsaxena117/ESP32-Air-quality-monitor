@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32-C6 Control Panel</title>
+  <style>
+    body { font-family: sans-serif; max-width: 420px; margin: 40px auto; padding: 0 16px; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-weight: bold; margin-bottom: 4px; }
+    input[type=text] { width: 100%; padding: 8px; box-sizing: border-box; font-size: 16px; }
+    button { width: 100%; padding: 10px; font-size: 16px; cursor: pointer; margin-top: 8px; }
+    #status { margin-top: 14px; color: #333; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>Air Monitor Control Panel</h2>
+  <div class="field">
+    <label for="box1">WiFI SSID</label>
+    <input type="text" id="box1" placeholder="Loading...">
+  </div>
+  <div class="field">
+    <label for="box2">WiFi Password</label>
+    <input type="text" id="box2" placeholder="Loading...">
+  </div>
+  <button id="actionBtn" type="button">Save and Restart</button>
+  <div id="status">Syncing...</div>
+  <script>
+    const box1 = document.getElementById('box1');
+    const box2 = document.getElementById('box2');
+    const status = document.getElementById('status');
+    let syncTimer = null;
+
+    async function loadVars() {
+      const res = await fetch('/api/vars');
+      const data = await res.json();
+      box1.value = data.var1;
+      box2.value = data.var2;
+      status.textContent = 'Synced with ESP32-C6';
+    }
+
+    async function syncVars() {
+      clearTimeout(syncTimer);
+      const body = 'var1=' + encodeURIComponent(box1.value) + '&var2=' + encodeURIComponent(box2.value);
+      await fetch('/api/vars', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body
+      });
+      status.textContent = 'Variables updated in C backend';
+    }
+
+    function scheduleSync() {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(syncVars, 300);
+    }
+
+    box1.addEventListener('input', scheduleSync);
+    box2.addEventListener('input', scheduleSync);
+    document.getElementById('actionBtn').addEventListener('click', async () => {
+      await syncVars();
+      const res = await fetch('/api/action', { method: 'POST' });
+      status.textContent = await res.text();
+    });
+
+    loadVars();
+  </script>
+</body>
+</html>
